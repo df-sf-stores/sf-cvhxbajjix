@@ -5,6 +5,8 @@ import { AddToCart, BuyNow, Link, TextField, useStorefront, type GiftRecipient, 
 import { shop } from '../styles/shop'
 import { product as styles } from '../styles/product'
 import { WishlistHeart } from './WishlistHeart'
+import { RacquetOptions, RacquetRefusal, isRacquet, useRacquetBuy, useRacquetForm } from './RacquetCustomise'
+import site from '../../styles/site.module.css'
 
 const emailLike = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -16,12 +18,17 @@ export const BuyButtons = ({ page }: { page: ProductPage }) => {
   const { t } = useStorefront()
   const [addedId, setAddedId] = useState<string | null>(null)
   const [failed, setFailed] = useState(false)
+  const [toast, setToast] = useState(false)
   const [gift, setGift] = useState<GiftRecipient>({ recipientName: '', recipientEmail: '', sendOn: '', message: '' })
   const version = page.version
   const kind = page.product?.kind
   const isGift = kind?.kind === 'gift_card'
   const giftReady = gift.recipientName.trim() !== '' && emailLike.test(gift.recipientEmail.trim())
   const buyable = version !== null && version.stock.inStock && (!isGift || giftReady)
+  // A badminton racquet (a product asking for its grip or stringing) shows its dropdowns above the buttons, which add it with them.
+  const racquet = !isGift && isRacquet(page.product, version?.id ?? null)
+  const form = useRacquetForm(page.product, version?.id ?? null, page.price)
+  const racquetBuy = useRacquetBuy(form, version?.id ?? null)
   const set = (patch: Partial<GiftRecipient>) => setGift({ ...gift, ...patch })
   const why = useId()
   const waitsForRecipient = isGift && !giftReady
@@ -35,7 +42,21 @@ export const BuyButtons = ({ page }: { page: ProductPage }) => {
     if (inCart && justAdded.current) goToCart.current?.focus()
     justAdded.current = false
   }, [inCart])
+  // The confirmation toast steps aside by itself after a few seconds.
+  const onAdded = () => {
+    setFailed(false)
+    justAdded.current = true
+    setAddedId(version?.id ?? null)
+    setToast(true)
+  }
+  useEffect(() => {
+    if (!toast) return
+    const timer = setTimeout(() => setToast(false), 4500)
+    return () => clearTimeout(timer)
+  }, [toast])
   return (
+    <>
+    {racquet ? <RacquetOptions form={form} /> : null}
     <div className={styles.buy}>
       {kind?.kind === 'digital' ? (
         <p className={styles.kindNote}>{kind.downloadLimit !== null && kind.downloadDays !== null ? t('shop.product.download', { times: kind.downloadLimit, days: kind.downloadDays }) : t('shop.product.downloadPlain')}</p>
@@ -65,6 +86,10 @@ export const BuyButtons = ({ page }: { page: ProductPage }) => {
         <Link href="/cart/" className={shop.cta} ref={goToCart}>
           {t('shop.product.goToCart')}
         </Link>
+      ) : racquet ? (
+        <button type="button" className={shop.cta} disabled={!buyable || racquetBuy.busy} onClick={() => void racquetBuy.add().then((done) => done && onAdded())}>
+          {t('shop.product.add')}
+        </button>
       ) : (
         <AddToCart
           versionId={version?.id ?? null}
@@ -77,22 +102,50 @@ export const BuyButtons = ({ page }: { page: ProductPage }) => {
             if (!worked) return
             justAdded.current = true
             setAddedId(version?.id ?? null)
+            setToast(true)
           }}
         >
           {isGift ? t('shop.product.gift.add') : t('shop.product.add')}
         </AddToCart>
       )}
-      {isGift ? null : (
+      {isGift ? null : racquet ? (
+        <button type="button" className={shop.ctaOutline} disabled={!buyable || racquetBuy.busy} onClick={() => void racquetBuy.buy()}>
+          {t('shop.product.buyNow')}
+        </button>
+      ) : (
         <BuyNow versionId={version?.id ?? null} disabled={!buyable} className={shop.ctaOutline} onDone={(bought) => setFailed(!bought)}>
           {t('shop.product.buyNow')}
         </BuyNow>
       )}
       {page.product ? <WishlistHeart productId={page.product.id} name={page.product.name} versionId={version?.id ?? null} /> : null}
-      {failed || added ? (
+      {racquet ? <RacquetRefusal code={racquetBuy.refusal} invalid={form.invalid} /> : null}
+      {failed ? (
         <p className={styles.added} role="status">
-          {failed ? t('shop.product.addFailed') : t('shop.product.added')}
+          {t('shop.product.addFailed')}
         </p>
       ) : null}
+      <div role="status">
+        {toast && !failed ? (
+          <div className={site.toast}>
+            <span className={site.toastIcon} aria-hidden="true">
+              <svg className={site.toastSvg} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" focusable="false">
+                <path d="M5 12.5l4.5 4.5L19 7.5" />
+              </svg>
+            </span>
+            <span className={site.toastText}>{t('site.toast.added')}</span>
+            <Link href="/cart/" className={site.toastLink}>
+              {t('site.toast.view')}
+            </Link>
+            <button type="button" className={site.toastClose} onClick={() => setToast(false)}>
+              <svg className={site.toastSvg} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" focusable="false">
+                <path d="M6 6l12 12M18 6L6 18" />
+              </svg>
+              <span className={site.hidden}>{t('site.toast.close')}</span>
+            </button>
+          </div>
+        ) : null}
+      </div>
     </div>
+    </>
   )
 }

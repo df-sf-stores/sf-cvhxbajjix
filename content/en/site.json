@@ -35,7 +35,8 @@
     "contact": "Contact",
     "search": "Search",
     "whatsapp": "WhatsApp Us",
-    "all": "Shop All"
+    "all": "Shop All",
+    "closeSearch": "Close search"
   },
   "footer": {
     "about": "Authentic sports equipment, fitness essentials, sportswear, footwear and gifts from trusted brands – with expert guidance, in Ramachandrapuram since 2015.",
@@ -62,5 +63,72 @@
     "whatsapp": "Chat with us on WhatsApp",
     "chat": "Chat with us",
     "top": "Back to top"
+  },
+  "mega": {
+    "sports": "Shop by sport",
+    "collections": "Collections",
+    "all": "Shop all products",
+    "browse": "Browse every sport",
+    "teamEyebrow": "Bulk orders",
+    "teamTitle": "Team & school kits",
+    "teamBody": "Jerseys, equipment, trophies and medals for schools, clubs and academies.",
+    "teamCta": "Ask for a quote",
+    "teamAlt": "Young players in team kits"
+  },
+  "toast": {
+    "added": "Added to your cart",
+    "view": "View cart",
+    "close": "Dismiss"
+  },
+  "customise": {
+    "title": "Customise your racquet",
+    "required": "Required",
+    "pickOne": "-- Please select --",
+    "noGrip": "No additional grip",
+    "noString": "No stringing",
+    "stringFirst": "Choose a string first",
+    "withExtra": "{name} (+{price})",
+    "empty": "isn't available right now.",
+    "needed": "Please choose an option.",
+    "needsString": "Choose a string for this, or clear it.",
+    "fixAbove": "Complete the highlighted choices to continue.",
+    "racquet": "Racquet",
+    "plus": "+{price}",
+    "included": "Included",
+    "total": "Total",
+    "oneLine": "This racquet is already in your cart with different choices. Change them in your cart, or check out first.",
+    "toCart": "Open cart",
+    "invalid": "These choices just changed. Reload the page and choose again.",
+    "failed": "We couldn't add it. Try again.",
+    "rupee": "₹",
+    "money": "{symbol}{major, plural, other {#}}.{fraction}",
+    "moneyWhole": "{symbol}{major, plural, other {#}}"
+  },
+  "cartEdit": {
+    "edit": "Edit",
+    "editNamed": "Edit customisation for {name}",
+    "saved": "Customisation updated.",
+    "title": "Edit customisation",
+    "close": "Close",
+    "loading": "Loading the options",
+    "failed": "We couldn't load the options for this racquet.",
+    "retry": "Try again",
+    "empty": "This racquet has no customisation options right now.",
+    "optional": "Optional",
+    "none": "None",
+    "search": "Search {name}",
+    "noMatch": "Nothing matches “{words}”.",
+    "stringFirstHint": "Pick a string above to choose this.",
+    "priceTitle": "Price",
+    "original": "Racquet price",
+    "charges": "Customisation charges",
+    "each": "Price per racquet",
+    "forCount": "{count, plural, one {Total for # racquet} other {Total for # racquets}}",
+    "total": "Updated total",
+    "cancel": "Cancel",
+    "save": "Save changes",
+    "saving": "Saving…",
+    "invalid": "These choices can't be saved as they are. Please check them and try again.",
+    "saveFailed": "We couldn't save your changes. Please try again."
   }
 }

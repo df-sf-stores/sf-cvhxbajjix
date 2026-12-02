@@ -1,8 +1,10 @@
 import type { ReactNode } from 'react'
-import { ConsentBanner, ConsentSettingsButton, Link, PoweredBy, PreviewBanner, ThemeImage, useCart, useLocation, useStorefront, useWishlist } from '@dripfunnel/storefront-core/theme'
+import { ConsentBanner, ConsentSettingsButton, Link, PoweredBy, PreviewBanner, ThemeImage, useCart, useCollections, useLocation, useStorefront, useWishlist } from '@dripfunnel/storefront-core/theme'
 import { Announcement } from './Announcement'
 import { Icon, useSports } from './catalog'
+import { HeaderSearch } from './interactive/HeaderSearch'
 import { MenuSearch } from './interactive/MenuSearch'
+import { NavDrop } from './interactive/NavDrop'
 import { SiteMenu } from './interactive/SiteMenu'
 import { useContact } from './site'
 import styles from '../styles/site.module.css'
@@ -16,10 +18,12 @@ export const Layout = ({ children }: { children: ReactNode }) => {
   const { path } = useLocation()
   const { count } = useCart()
   const { count: wished } = useWishlist()
+  const { collections } = useCollections({ first: 12 })
+  const sportsLink = { href: '/shop-by-sport/', label: t('site.nav.shop') }
   const links = [
     { href: '/', label: t('site.nav.home') },
     { href: '/collections/all/', label: t('site.nav.all') },
-    { href: '/shop-by-sport/', label: t('site.nav.shop') },
+    sportsLink,
     { href: '/brands/', label: t('site.nav.brands') },
     { href: '/team-orders/', label: t('site.nav.team') },
     { href: '/about/', label: t('site.nav.about') },
@@ -86,18 +90,73 @@ export const Layout = ({ children }: { children: ReactNode }) => {
               </Link>
             </div>
             <nav className={styles.nav} aria-label={t('site.nav.label')}>
-              {links.map((l) => (
-                <Link key={l.href} href={l.href} className={same(path, l.href) ? `${styles.navLink} ${styles.navActive}` : styles.navLink}>
-                  {l.label}
-                </Link>
-              ))}
+              {links.map((l) =>
+                l === sportsLink ? (
+                  <NavDrop key={l.href} href={l.href} label={t('site.nav.shop')} active={same(path, l.href)}>
+                    <div className={styles.mega}>
+                      <div>
+                        <p className={styles.megaTitle}>{t('site.mega.sports')}</p>
+                        <ul className={styles.megaSports}>
+                          {sports.map((s) => (
+                            <li key={s.id}>
+                              <Link href={`/shop-by-sport/?sport=${s.id}`} className={styles.megaSport}>
+                                <span className={styles.megaSportIcon}>
+                                  <Icon name={s.id} className={styles.btnIcon} />
+                                </span>
+                                <span>{s.name}</span>
+                              </Link>
+                            </li>
+                          ))}
+                        </ul>
+                        <Link href="/shop-by-sport/" className={styles.megaMore}>
+                          <span>{t('site.mega.browse')}</span>
+                          <Icon name="arrow" className={styles.megaMoreIcon} />
+                        </Link>
+                      </div>
+                      <div>
+                        <p className={styles.megaTitle}>{t('site.mega.collections')}</p>
+                        <ul className={styles.megaLinks}>
+                          <li>
+                            <Link href="/collections/all/" className={styles.megaLink}>
+                              {t('site.mega.all')}
+                            </Link>
+                          </li>
+                          {collections.map((c) => (
+                            <li key={c.id}>
+                              <Link href={c.href} className={styles.megaLink}>
+                                {c.name}
+                              </Link>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                      <Link href="/team-orders/" className={styles.megaPromo}>
+                        <ThemeImage src="team-kids.webp" alt={t('site.mega.teamAlt')} ratio={4 / 3} sizes="280px" className={styles.megaPromoImg} />
+                        <span className={styles.megaPromoShade} />
+                        <span className={styles.megaPromoCopy}>
+                          <span className={styles.megaPromoEyebrow}>{t('site.mega.teamEyebrow')}</span>
+                          <span className={styles.megaPromoTitle}>{t('site.mega.teamTitle')}</span>
+                          <span className={styles.megaPromoBody}>{t('site.mega.teamBody')}</span>
+                          <span className={styles.megaPromoCta}>
+                            <span>{t('site.mega.teamCta')}</span>
+                            <Icon name="arrow" className={styles.megaMoreIcon} />
+                          </span>
+                        </span>
+                      </Link>
+                    </div>
+                  </NavDrop>
+                ) : (
+                  <Link key={l.href} href={l.href} className={same(path, l.href) ? `${styles.navLink} ${styles.navActive}` : styles.navLink}>
+                    {l.label}
+                  </Link>
+                ),
+              )}
             </nav>
           </SiteMenu>
           <div className={styles.headerActions}>
-            <Link href="/search/" className={`${styles.iconButton} ${styles.hideMobile}`}>
-              <Icon name="search" className={styles.icon} />
-              <span className={styles.hidden}>{t('site.nav.search')}</span>
-            </Link>
+            <span className={styles.hideMobile}>
+              <HeaderSearch />
+            </span>
             <Link href="/account/" className={styles.iconButton}>
               <Icon name="user" className={styles.icon} />
               <span className={styles.hidden}>{t('common.tools.account')}</span>
@@ -106,7 +165,7 @@ export const Layout = ({ children }: { children: ReactNode }) => {
               <Icon name="heart" className={styles.icon} />
               <span className={styles.hidden}>{wished > 0 ? t('common.tools.wishlistCount', { count: wished }) : t('common.tools.wishlist')}</span>
               {wished > 0 ? (
-                <span className={styles.toolCount} aria-hidden="true">
+                <span key={wished} className={styles.toolCount} aria-hidden="true">
                   {wished}
                 </span>
               ) : null}
@@ -115,7 +174,7 @@ export const Layout = ({ children }: { children: ReactNode }) => {
               <Icon name="cart" className={styles.icon} />
               <span className={styles.hidden}>{count > 0 ? t('common.tools.cartCount', { count }) : t('common.tools.cart')}</span>
               {count > 0 ? (
-                <span className={styles.toolCount} aria-hidden="true">
+                <span key={count} className={styles.toolCount} aria-hidden="true">
                   {count}
                 </span>
               ) : null}
@@ -123,7 +182,7 @@ export const Layout = ({ children }: { children: ReactNode }) => {
           </div>
         </div>
       </header>
-      <main className={styles.main} id="main">
+      <main key={path} className={styles.main} id="main">
         {children}
       </main>
       <footer className={styles.footer}>

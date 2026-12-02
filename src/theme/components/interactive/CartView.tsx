@@ -2,9 +2,10 @@
 
 import { useState } from 'react'
 import { clsx } from 'clsx'
-import { CodeField, EditAnswers, Image, LineAnswers, Link, OrderSummary, Price, useCart, useStorefront, type CartLine } from '@dripfunnel/storefront-core/theme'
+import { CodeField, Image, LineAnswers, Link, OrderSummary, Price, useCart, useStorefront, type CartLine } from '@dripfunnel/storefront-core/theme'
 import { Notice } from '../Notice'
 import { Retry } from './Retry'
+import { CartLineEdit } from './CartCustomise'
 import { shop } from '../styles/shop'
 import { cart as styles } from '../styles/cart'
 
@@ -99,7 +100,7 @@ export const CartView = () => {
                 </div>
                 {line.versionName ? <p className={styles.version}>{line.versionName}</p> : null}
                 <LineAnswers line={line} className={styles.version} />
-                <EditAnswers line={line} className={styles.remove} />
+                <CartLineEdit line={line} className={styles.remove} />
                 {line.gift ? <p className={styles.version}>{t('shop.cart.giftFor', { name: line.gift.recipientName, email: line.gift.recipientEmail })}</p> : null}
                 {problemWords(line) ? <p className={styles.problem}>{problemWords(line)}</p> : null}
                 <div className={styles.actions}>
