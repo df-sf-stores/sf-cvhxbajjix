@@ -129,6 +129,23 @@
     "save": "Save changes",
     "saving": "Saving…",
     "invalid": "These choices can't be saved as they are. Please check them and try again.",
-    "saveFailed": "We couldn't save your changes. Please try again."
+    "saveFailed": "We couldn't save your changes. Please try again.",
+    "fix": "Fix choices"
+  },
+  "cartCheck": {
+    "missing": "Choose your {question}.",
+    "offSale": "{choice} is no longer offered for {question}. Pick another.",
+    "gone": "{question} is no longer asked for this racquet.",
+    "removeNamed": "Remove {name} from your cart",
+    "allHeld": "Fix or remove {names} to check out.",
+    "someHeld": "{names} can't be bought as chosen. Fix the choices, remove it, or check out without it.",
+    "without": "Check out without {names}",
+    "confirmTitle": "Check out without the items that need checking",
+    "confirmLead": "{names} will be taken out of your cart. {count, plural, one {Your other item keeps} other {Your # other items keep}} its choices and price.",
+    "confirm": "Remove and check out",
+    "keep": "Keep it and fix the choices",
+    "checkoutHeld": "{names} needs checking before you can pay",
+    "checkoutHeldLead": "Go back to your cart to fix the choices or remove it.",
+    "backToCart": "Back to cart"
   }
 }

@@ -75,13 +75,38 @@ export const extraOf = (q: Question, c: Choice | undefined, base: number): numbe
   return price.amount ? Number(price.amount.amount) : 0
 }
 
+const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
+
+/** The picks moved from one version's fields to another's: each role's choice, found in the new question by its name. */
+const carryPicks = (picks: ReadonlyMap<string, string>, from: { role: Role; q: Question }[], to: { role: Role; q: Question }[]): ReadonlyMap<string, string> => {
+  const next = new Map(picks)
+  for (const { role, q } of to) {
+    const old = from.find((f) => f.role === role)
+    if (!old || old.q.id === q.id) continue
+    const was = old.q.choices.find((c) => c.id === picks.get(old.q.id))
+    const match = was ? q.choices.find((c) => c.available && sameName(c.label, was.label)) : undefined
+    if (match) next.set(q.id, match.id)
+    else next.delete(q.id)
+  }
+  return next
+}
+
 export type RacquetForm = ReturnType<typeof useRacquetForm>
 
 /** The four dropdowns' state, their rules and their answers, shared by the fields and the buttons below them. */
-export const useRacquetForm = (product: { questions: readonly Question[] } | null, versionId: string | null, base: Amount | null, initial?: ReadonlyMap<string, string>) => {
+// `showProblems`: mark what is missing from the start, as for a cart line the engine holds back for its choices.
+export const useRacquetForm = (product: { questions: readonly Question[] } | null, versionId: string | null, base: Amount | null, initial?: ReadonlyMap<string, string>, showProblems = false) => {
   const [picks, setPicks] = useState<ReadonlyMap<string, string>>(() => initial ?? new Map())
-  const [tried, setTried] = useState(false)
+  const [tried, setTried] = useState(showProblems)
   const fields = fieldsOf(product, versionId)
+  // Another colour is another version, which may carry its own copy of the four questions (other ids, same names).
+  // The shopper's grip, stringing, tension and knots go with them to it, matched by role and choice name, where the
+  // new version offers the same choice; a question both versions share keeps its pick as it is.
+  const [pickedFor, setPickedFor] = useState(versionId)
+  if (versionId !== null && versionId !== pickedFor) {
+    setPickedFor(versionId)
+    if (pickedFor !== null) setPicks(carryPicks(picks, fieldsOf(product, pickedFor), fields))
+  }
   const baseMinor = base ? Number(base.amount) : 0
   // Only a choice still on sale counts as picked.
   const choiceOf = (q: Question) => q.choices.find((c) => c.id === picks.get(q.id) && c.available)

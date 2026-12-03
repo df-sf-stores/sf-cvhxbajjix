@@ -11,6 +11,17 @@ import styles from '../styles/site.module.css'
 
 const same = (a: string, b: string) => a.replace(/\/+$/, '') === b.replace(/\/+$/, '')
 
+/**
+ * Which page the address shows, so a new page starts afresh (and fades in) while the same one stays put. A product's
+ * version address (`/products/{slug}/{version}/`, written when a colour or size is picked) is still that product's
+ * page: keying on the whole path would remount it and drop what the shopper chose on it, such as a racquet's grip
+ * and stringing.
+ */
+const pageKey = (path: string) => {
+  const product = /^\/products\/[^/]+/.exec(path)
+  return product ? product[0] : path
+}
+
 export const Layout = ({ children }: { children: ReactNode }) => {
   const { store, t, mode, poweredBy } = useStorefront()
   const contact = useContact()
@@ -182,7 +193,7 @@ export const Layout = ({ children }: { children: ReactNode }) => {
           </div>
         </div>
       </header>
-      <main key={path} className={styles.main} id="main">
+      <main key={pageKey(path)} className={styles.main} id="main">
         {children}
       </main>
       <footer className={styles.footer}>

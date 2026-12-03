@@ -54,6 +54,51 @@ const isRacquetLine = (line: CartLine) =>
     return role === 'grip' || role === 'string'
   })
 
+const checkQuery = 'query($slug:String!){product(slug:$slug){questions{id,kind,label,required,versionIds,shownIf{questionId,choiceId},choices{id,label,available}}}}'
+
+/**
+ * Why the engine flags a line `check_answers`: it checks the line's saved answers against the product's questions as they
+ * are now, so a line saved before the merchant made a question required (Badminton Grip, Tension, Number of Knot), or whose
+ * choice was since taken off sale or out of the question, is held back from checkout. This reads the product's questions
+ * and names each of those, so the shopper knows what to change; null until read, or when it can't be told.
+ */
+export const useLineCheck = (line: CartLine): string[] | null => {
+  const { client, t } = useStorefront()
+  const [questions, setQuestions] = useState<Question[] | null>(null)
+  const slug = line.problem === 'check_answers' ? line.slug : null
+  useEffect(() => {
+    if (!slug) return
+    let live = true
+    client.request<RawProduct>(checkQuery, { slug }).then(
+      (answer) => live && setQuestions(questionsOf(answer.product?.questions)),
+      () => live && setQuestions(null),
+    )
+    return () => {
+      live = false
+    }
+  }, [client, slug])
+  if (!slug || !questions) return null
+  const given = new Map(line.answers.map((a) => [a.questionId, a]))
+  const asked = questions.filter((q) => q.versionIds === null || q.versionIds.includes(line.versionId))
+  const reasons: string[] = []
+  for (const a of line.answers) {
+    const q = asked.find((x) => x.id === a.questionId)
+    if (!q) {
+      reasons.push(t('site.cartCheck.gone', { question: a.question }))
+      continue
+    }
+    for (const c of a.choices) {
+      const now = q.choices.find((x) => x.id === c.choiceId)
+      if (!now || !now.available) reasons.push(t('site.cartCheck.offSale', { choice: c.label, question: q.label }))
+    }
+  }
+  for (const q of asked) {
+    const shown = q.shownIf === null || given.get(q.shownIf.questionId)?.choices.some((c) => c.choiceId === q.shownIf?.choiceId)
+    if (q.required && shown && !given.has(q.id)) reasons.push(t('site.cartCheck.missing', { question: q.label }))
+  }
+  return reasons
+}
+
 /** The racquet's own price before its extras, from what the engine charged for the line, when the product can't say. */
 const baseFromLine = (line: CartLine): Amount | null => {
   if (!line.unitPrice) return null
@@ -96,7 +141,7 @@ export const CartLineEdit = ({ line, className }: { line: CartLine; className?: 
         <svg className={styles.editIcon} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
           <path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4" />
         </svg>
-        {t('site.cartEdit.edit')}
+        {line.problem === 'check_answers' ? t('site.cartEdit.fix') : t('site.cartEdit.edit')}
       </button>
       <span role="status" className={styles.saved}>
         {saved ? t('site.cartEdit.saved') : null}
@@ -228,7 +273,7 @@ const DrawerForm = ({ line, questions, base, onCancel, onSaved }: { line: CartLi
   const cart = useCart()
   const product = { questions }
   const initial = new Map(line.answers.flatMap((a) => (a.kind === 'CHOICE' && a.choices[0] ? [[a.questionId, a.choices[0].choiceId] as const] : [])))
-  const form = useRacquetForm(product, line.versionId, base, initial)
+  const form = useRacquetForm(product, line.versionId, base, initial, line.problem === 'check_answers')
   const money = useMoney(form.currency)
   const placeholder = usePlaceholder(form)
   const [saving, setSaving] = useState(false)
@@ -243,7 +288,8 @@ const DrawerForm = ({ line, questions, base, onCancel, onSaved }: { line: CartLi
   const save = async () => {
     setRefusal(null)
     if (!form.check()) return
-    if (now === saved || !line.lineId) return onSaved()
+    // A held line is sent again even unchanged, so the engine checks its choices against the questions as they are now.
+    if ((now === saved && line.problem === null) || !line.lineId) return onSaved()
     setSaving(true)
     const refused = await cart.editAnswers(line.lineId, form.answers)
     setSaving(false)

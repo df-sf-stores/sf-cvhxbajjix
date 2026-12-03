@@ -528,28 +528,55 @@
 
 /* ---------- Hero slider ---------- */
 
+/*
+ * Every slide sits in the same grid cell, so the hero is as tall as its tallest slide and changing slides never shifts
+ * the page. Phones: the photo on top at a gentle 16:10 crop around each photo's own focal point, the words beneath it.
+ * Desktop (900px+): the whole photo, uncropped and near its own size, on the right, fading into the green behind the
+ * words; the photos are small enough that filling the full width would stretch and crop them.
+ */
 .hero {
   position: relative;
+  display: grid;
   overflow: hidden;
-  min-height: 560px;
+  grid-template-columns: minmax(0, 1fr);
   background: var(--forest);
 }
 
+.slide,
+.slideActive {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  grid-area: 1 / 1;
+  transition: opacity 0.8s ease;
+}
+
 .slide {
-  position: absolute;
-  inset: 0;
   opacity: 0;
-  transform: scale(1.04);
-  transition: opacity 0.8s ease, transform 6s ease;
 }
 
 .slideActive {
-  position: absolute;
-  inset: 0;
   z-index: 1;
   opacity: 1;
-  transform: scale(1);
-  transition: opacity 0.8s ease, transform 6s ease;
+}
+
+/* A hidden slide's buttons keep their space, so every slide is the same height, but can't be focused or clicked. */
+.slide .actions {
+  visibility: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slide,
+  .slideActive {
+    transition: none;
+  }
+}
+
+.slideMedia {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 16 / 10;
 }
 
 .slideImg {
@@ -559,24 +586,81 @@
   object-fit: cover;
 }
 
-.slideImgLow {
-  object-position: center 88%;
+/* Each photo's focal point, used wherever its frame has to be trimmed. */
+.frameBadminton .slideImg {
+  object-position: 62% 40%;
+}
+
+.frameBalls .slideImg {
+  object-position: 50% 70%;
+}
+
+.frameTeam .slideImg {
+  object-position: 50% 55%;
 }
 
 .slideShade {
   position: absolute;
   inset: 0;
-  background:
-    linear-gradient(180deg, rgba(4, 33, 23, 0.2) 0%, rgba(4, 33, 23, 0.15) 40%, rgba(4, 33, 23, 0.92) 100%),
-    linear-gradient(90deg, rgba(4, 33, 23, 0.55) 0%, rgba(4, 33, 23, 0) 70%);
+  background: linear-gradient(180deg, rgba(6, 69, 47, 0) 55%, var(--forest) 100%);
+  pointer-events: none;
 }
 
+/* Room below the words for the dots and arrows, and for the trust strip that overlaps the hero's foot by 40px. */
 .slideContent {
-  position: absolute;
-  inset: 0;
   display: flex;
-  align-items: flex-end;
-  padding-bottom: 96px;
+  flex: 1;
+  padding: 8px 0 104px;
+}
+
+@media (min-width: 900px) {
+  .hero {
+    height: clamp(540px, 38vw, 680px);
+  }
+
+  .slideMedia {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    max-width: 100%;
+    height: 100%;
+    aspect-ratio: auto;
+  }
+
+  .frameBadminton {
+    aspect-ratio: 800 / 600;
+  }
+
+  .frameBalls {
+    aspect-ratio: 643 / 360;
+  }
+
+  .frameTeam {
+    aspect-ratio: 1600 / 900;
+  }
+
+  /* The photo's left edge melts into the green, and a light wash at its foot meets the trust strip. */
+  .slideShade {
+    background:
+      linear-gradient(90deg, var(--forest) 0%, rgba(6, 69, 47, 0.7) 22%, rgba(6, 69, 47, 0) 50%),
+      linear-gradient(180deg, rgba(4, 33, 23, 0) 70%, rgba(4, 33, 23, 0.55) 100%);
+  }
+
+  .slideContent {
+    position: relative;
+    align-items: center;
+    padding: 24px 0 112px;
+  }
+}
+
+/* Laptops and landscape tablets: the photo spans most of the width, so the wash reaches further under the words. */
+@media (min-width: 900px) and (max-width: 1199px) {
+  .slideShade {
+    background:
+      linear-gradient(90deg, var(--forest) 0%, rgba(6, 69, 47, 0.82) 38%, rgba(6, 69, 47, 0) 72%),
+      linear-gradient(180deg, rgba(4, 33, 23, 0) 70%, rgba(4, 33, 23, 0.55) 100%);
+  }
 }
 
 .slideCopy {
@@ -618,12 +702,14 @@
   max-width: 52ch;
   color: #eaf5ef;
   font-size: 17px;
+  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.45);
 }
 
+/* Above the trust strip, which overlaps the hero's last 40px. */
 .heroControls {
   position: absolute;
   right: 0;
-  bottom: 28px;
+  bottom: 52px;
   left: 0;
   z-index: 2;
 }
@@ -3349,15 +3435,6 @@
     font-size: 38px;
   }
 
-  .hero {
-    min-height: 640px;
-  }
-
-  .slideContent {
-    align-items: center;
-    padding-bottom: 40px;
-  }
-
   .slideTitle {
     font-size: 64px;
   }
@@ -3549,10 +3626,6 @@
     font-size: 18px;
   }
 
-  .hero {
-    min-height: 580px;
-  }
-
   .slideTitle {
     max-width: 14ch;
   }
@@ -3631,10 +3704,6 @@
 @media (min-width: 1800px) {
   .container {
     width: min(100%, 1640px);
-  }
-
-  .hero {
-    min-height: 640px;
   }
 
   .h2 {

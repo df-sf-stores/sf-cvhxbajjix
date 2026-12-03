@@ -51,6 +51,20 @@ export const CheckoutView = () => {
       </section>
     )
   }
+  // A line the engine holds back (choices that need checking, out of stock, not sold here) is never paid for: the
+  // shopper goes back to the cart to fix or remove it, as the cart's Checkout offers.
+  const held = cart.lines.filter((l) => l.problem !== null)
+  if (held.length) {
+    return (
+      <section className={shop.page}>
+        <Notice main title={t('site.cartCheck.checkoutHeld', { names: held.map((l) => l.name).join(', ') })} lead={t('site.cartCheck.checkoutHeldLead')}>
+          <Link href="/cart/" className={shop.primary}>
+            {t('site.cartCheck.backToCart')}
+          </Link>
+        </Notice>
+      </section>
+    )
+  }
   const stepTitle = (id: CheckoutStepId) =>
     id === 'contact' ? t('shop.checkout.contact') : id === 'address' ? t('shop.checkout.address') : id === 'delivery' ? t('shop.checkout.delivery') : id === 'payment' ? t('shop.checkout.payment') : t('shop.checkout.review')
   const deliveryName = (o: DeliveryOption) => (o.id === 'pickup' ? t('shop.checkout.pickup') : o.id === 'flat' ? t('shop.checkout.standard') : (o.service ?? t('shop.checkout.courier')))
