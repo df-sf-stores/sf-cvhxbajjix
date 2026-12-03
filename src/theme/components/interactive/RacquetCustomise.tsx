@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Link, Select, navigate, useCart, useStorefront, type Product } from '@dripfunnel/storefront-core/theme'
+import { Link, navigate, useCart, useStorefront, type Product } from '@dripfunnel/storefront-core/theme'
 import { customise as styles } from '../styles/customise'
 
 type ProductQuestion = Product['questions'][number]
@@ -14,8 +14,8 @@ export type Question = Pick<ProductQuestion, 'id' | 'kind' | 'label' | 'help' | 
 export type Role = 'grip' | 'string' | 'tension' | 'knots'
 type Answer = Parameters<ReturnType<typeof useCart>['addWithAnswers']>[2][number]
 
-/** The order the four fields show in, as on the store's old racquet page. */
-const order: readonly Role[] = ['grip', 'string', 'tension', 'knots']
+/** The order the four fields show in: the string, what the string needs, then the grip. */
+const order: readonly Role[] = ['string', 'tension', 'knots', 'grip']
 
 /**
  * What a question is for, read from the name the merchant gave it in the admin's product questions:
@@ -91,17 +91,66 @@ const carryPicks = (picks: ReadonlyMap<string, string>, from: { role: Role; q: Q
   return next
 }
 
+/**
+ * The stringing dropdown's "Not Required" when the merchant gave the question no such choice of its own: picking it is a
+ * real answer to the form (no string wanted), but nothing is sent for it, as the engine has no choice to record.
+ */
+export const NO_STRING = '__no-string'
+
+/** The merchant's own "Not Required" (or "No stringing") choice on a stringing question, where it has one. */
+export const noStringChoice = (q: Question) => q.choices.find((c) => c.available && /not\s*required|no\s*string/i.test(c.label))
+
+/** A choice the merchant made to say "none" (Not Required, No stringing), by its name, whichever question it is in. */
+export const isNoneLabel = (label: string) => /not\s*required|no\s*string/i.test(label)
+const freeNone = (q: Question) => {
+  const c = q.choices.find((x) => x.available && isNoneLabel(x.label))
+  return c && extraOf(q, c, 0) === 0 ? c : undefined
+}
+
+/**
+ * The answers a racquet bought without customising sends. The engine checks every required question on every line, so
+ * "No, continue without" can't simply send nothing once the merchant marks one required: it answers each required
+ * question with that question's own free "none" choice (Accurate 77's Stringing › Not Required), and nothing else, so the
+ * racquet costs its own price. Null when a required question has no such choice: the engine won't sell it uncustomised.
+ */
+export const plainAnswersOf = (questions: readonly Question[], versionId: string | null): Answer[] | null => {
+  const asked = questions.filter((q) => q.kind === 'CHOICE' && q.required && q.shownIf === null && (q.versionIds === null || (versionId !== null && q.versionIds.includes(versionId))))
+  const answers: Answer[] = []
+  for (const q of asked) {
+    const c = freeNone(q)
+    if (!c) return null
+    answers.push({ questionId: q.id, choices: [{ choiceId: c.id, quantity: 1 }] })
+  }
+  return answers
+}
+
+/** The value standing for "no string" on this stringing question: the merchant's own choice, or the form's. */
+export const noStringValue = (q: Question) => noStringChoice(q)?.id ?? NO_STRING
+
 export type RacquetForm = ReturnType<typeof useRacquetForm>
 
-/** The four dropdowns' state, their rules and their answers, shared by the fields and the buttons below them. */
+/**
+ * The customisation's state, its rules and its answers, shared by the product page's modal and the cart's drawer.
+ *
+ * - Stringing must be answered: a string, or "Not Required".
+ * - Tension and Number of Knot show only with a string, and are then both needed; "Not Required" hides and clears them.
+ * - Grip is never needed: no grip is a valid answer.
+ * Prices are the merchant's, read from the questions; the engine charges them again itself when the racquet is added.
+ */
 // `showProblems`: mark what is missing from the start, as for a cart line the engine holds back for its choices.
 export const useRacquetForm = (product: { questions: readonly Question[] } | null, versionId: string | null, base: Amount | null, initial?: ReadonlyMap<string, string>, showProblems = false) => {
-  const [picks, setPicks] = useState<ReadonlyMap<string, string>>(() => initial ?? new Map())
+  const [picks, setPicks] = useState<ReadonlyMap<string, string>>(() => {
+    const start = new Map(initial ?? [])
+    // A customised line saved with no stringing answer chose no string; it opens on "Not Required", not on an error.
+    const stringQ = fieldsOf(product, versionId).find((f) => f.role === 'string')?.q
+    if (stringQ && start.size > 0 && !start.has(stringQ.id)) start.set(stringQ.id, noStringValue(stringQ))
+    return start
+  })
   const [tried, setTried] = useState(showProblems)
   const fields = fieldsOf(product, versionId)
   // Another colour is another version, which may carry its own copy of the four questions (other ids, same names).
-  // The shopper's grip, stringing, tension and knots go with them to it, matched by role and choice name, where the
-  // new version offers the same choice; a question both versions share keeps its pick as it is.
+  // The shopper's choices go with them to it, matched by role and choice name, where the new version offers the same
+  // choice; a question both versions share keeps its pick as it is.
   const [pickedFor, setPickedFor] = useState(versionId)
   if (versionId !== null && versionId !== pickedFor) {
     setPickedFor(versionId)
@@ -111,16 +160,22 @@ export const useRacquetForm = (product: { questions: readonly Question[] } | nul
   // Only a choice still on sale counts as picked.
   const choiceOf = (q: Question) => q.choices.find((c) => c.id === picks.get(q.id) && c.available)
   const stringField = fields.find((f) => f.role === 'string')
-  const stringPicked = stringField ? Boolean(choiceOf(stringField.q)) : false
-  // The merchant's "shown if" still holds: a field it hides is left out.
-  const shown = fields.filter(({ q }) => q.shownIf === null || picks.get(q.shownIf.questionId) === q.shownIf.choiceId)
-  // Required as the admin marks it; tension and knots also once a string is picked, so a stringing job is never half-specified.
-  const required = (role: Role, q: Question) => q.required || ((role === 'tension' || role === 'knots') && stringPicked)
-  const problemOf = (role: Role, q: Question): 'needed' | 'needsString' | null => {
-    const picked = Boolean(choiceOf(q))
-    if (!picked && required(role, q)) return 'needed'
-    if (picked && (role === 'tension' || role === 'knots') && stringField && !stringPicked) return 'needsString'
-    return null
+  // The stringing answer: none yet, "Not Required", or a string.
+  const stringState: 'unset' | 'none' | 'string' = (() => {
+    if (!stringField) return 'unset'
+    const value = picks.get(stringField.q.id)
+    if (value === NO_STRING || (value && value === noStringChoice(stringField.q)?.id)) return 'none'
+    return choiceOf(stringField.q) ? 'string' : 'unset'
+  })()
+  const stringPicked = stringState === 'string'
+  const isStringJob = (role: Role) => role === 'tension' || role === 'knots'
+  // The merchant's "shown if" still holds; tension and knots wait for a string (on a racquet that asks for stringing).
+  const shown = fields.filter(({ role, q }) => (q.shownIf === null || picks.get(q.shownIf.questionId) === q.shownIf.choiceId) && (!isStringJob(role) || !stringField || stringPicked))
+  const required = (role: Role, q: Question) => (role === 'grip' ? false : role === 'string' ? true : stringField ? stringPicked : q.required)
+  const problemOf = (role: Role, q: Question): 'needed' | null => {
+    if (!required(role, q)) return null
+    if (role === 'string') return stringState === 'unset' ? 'needed' : null
+    return choiceOf(q) ? null : 'needed'
   }
   const problems = shown.filter(({ role, q }) => problemOf(role, q) !== null)
   const answers: Answer[] = shown.flatMap(({ q }) => {
@@ -136,18 +191,18 @@ export const useRacquetForm = (product: { questions: readonly Question[] } | nul
     picks,
     baseMinor,
     currency: base?.currency ?? 'INR',
-    stringPicked,
-    hasString: Boolean(stringField),
     lines,
     total: baseMinor + lines.reduce((sum, l) => sum + l.amount, 0),
     answers,
     required,
     problemOf: (role: Role, q: Question) => (tried ? problemOf(role, q) : null),
-    pick: (q: Question, choiceId: string) =>
+    pick: (q: Question, value: string) =>
       setPicks((all) => {
-        const next = new Map(all).set(q.id, choiceId)
-        // Taking the string away takes its tension and knots with it.
-        if (roleOf(q) === 'string' && !choiceId) for (const f of fields) if (f.role === 'tension' || f.role === 'knots') next.delete(f.q.id)
+        const next = new Map(all).set(q.id, value)
+        // A string's tension and knots go when the string does ("Not Required", or nothing): hidden, cleared, uncharged.
+        // Another string keeps them, as the merchant's tensions and knots are the same for every string.
+        const toString = roleOf(q) === 'string' && value !== '' && value !== NO_STRING && value !== noStringChoice(q)?.id
+        if (roleOf(q) === 'string' && !toString) for (const f of fields) if (isStringJob(f.role)) next.delete(f.q.id)
         return next
       }),
     /** Marks the problems on the fields; true when there are none. */
@@ -159,85 +214,10 @@ export const useRacquetForm = (product: { questions: readonly Question[] } | nul
   }
 }
 
-/** What a dropdown says before anything is picked: no grip, no stringing, or that tension and knots wait for a string. */
-export const usePlaceholder = (form: RacquetForm) => {
+/** What a dropdown says before anything is picked: "No additional grip" for the grip, otherwise a prompt to choose. */
+export const usePlaceholder = () => {
   const { t } = useStorefront()
-  return (role: Role, q: Question) =>
-    (role === 'tension' || role === 'knots') && form.hasString && !form.stringPicked
-      ? t('site.customise.stringFirst')
-      : role === 'grip' && !form.required(role, q)
-        ? t('site.customise.noGrip')
-        : role === 'string' && !form.required(role, q)
-          ? t('site.customise.noString')
-          : t('site.customise.pickOne')
-}
-
-/** Grip, stringing, tension and knots as dropdowns from the admin's product questions, with the running total. */
-export const RacquetOptions = ({ form }: { form: RacquetForm }) => {
-  const { t } = useStorefront()
-  const money = useMoney(form.currency)
-  const placeholder = usePlaceholder(form)
-  if (form.fields.length === 0) return null
-  const optionLabel = (q: Question, c: Choice) => {
-    const add = extraOf(q, c, form.baseMinor)
-    return add > 0 ? t('site.customise.withExtra', { name: c.label, price: money(add) }) : c.label
-  }
-  return (
-    <section className={styles.panel} aria-labelledby="racquet-options">
-      <h2 id="racquet-options" className={styles.title}>
-        {t('site.customise.title')}
-      </h2>
-      <div className={styles.grid}>
-        {form.fields.map(({ role, q }) => {
-          const problem = form.problemOf(role, q)
-          const options = q.choices.filter((c) => c.available)
-          return (
-            <div key={q.id} className={styles.field}>
-              {options.length ? (
-                <Select
-                  label={q.label}
-                  value={form.picks.get(q.id) ?? ''}
-                  options={[{ value: '', label: placeholder(role, q) }, ...options.map((c) => ({ value: c.id, label: optionLabel(q, c) }))]}
-                  onChange={(v) => form.pick(q, v)}
-                  className={problem ? styles.selectInvalid : styles.select}
-                />
-              ) : (
-                <p className={styles.empty}>
-                  <strong>{q.label}</strong> {t('site.customise.empty')}
-                </p>
-              )}
-              {form.required(role, q) ? <span className={styles.tag}>{t('site.customise.required')}</span> : null}
-              {problem ? (
-                <p className={styles.error} role="alert">
-                  {problem === 'needsString' ? t('site.customise.needsString') : t('site.customise.needed')}
-                </p>
-              ) : q.help ? (
-                <p className={styles.hint}>{q.help}</p>
-              ) : null}
-            </div>
-          )
-        })}
-      </div>
-      <dl className={styles.summary} aria-live="polite">
-        <div className={styles.row}>
-          <dt>{t('site.customise.racquet')}</dt>
-          <dd>{money(form.baseMinor)}</dd>
-        </div>
-        {form.lines.map((l) => (
-          <div key={l.id} className={styles.row}>
-            <dt>
-              {l.label}: <span className={styles.picked}>{l.name}</span>
-            </dt>
-            <dd>{l.amount > 0 ? t('site.customise.plus', { price: money(l.amount) }) : t('site.customise.included')}</dd>
-          </div>
-        ))}
-        <div className={styles.totalRow}>
-          <dt>{t('site.customise.total')}</dt>
-          <dd>{money(form.total)}</dd>
-        </div>
-      </dl>
-    </section>
-  )
+  return (role: Role) => (role === 'grip' ? t('site.customise.noGrip') : t('site.customise.pickOne'))
 }
 
 /** Adds the racquet with its choices (or plainly, with none), then goes on to checkout for Buy now. */
@@ -245,20 +225,26 @@ export const useRacquetBuy = (form: RacquetForm, versionId: string | null) => {
   const cart = useCart()
   const [busy, setBusy] = useState(false)
   const [refusal, setRefusal] = useState<string | null>(null)
-  const go = async (buy: boolean): Promise<boolean> => {
+  // `customised`: Yes in the modal, so its choices are checked and sent; No adds the racquet alone, at its own price.
+  const go = async (buy: boolean, customised: boolean): Promise<boolean> => {
     setRefusal(null)
-    if (!versionId || !form.check()) return false
+    if (!versionId || (customised && !form.check())) return false
     setBusy(true)
-    const refused = form.answers.length ? await cart.addWithAnswers(versionId, 1, form.answers) : (await cart.add(versionId, 1)) ? null : (cart.error ?? 'UNKNOWN')
+    // Both paths ask the engine through addWithAnswers, as it reads the refusal from the cart store as it is now; reading
+    // `cart.error` here would see this render's (stale) value and always report UNKNOWN. No skips the form's checks and
+    // sends only the merchant's free "none" choices its required questions need (none at all when nothing is required).
+    const plain = plainAnswersOf(form.fields.map((f) => f.q), versionId) ?? []
+    const refused = await cart.addWithAnswers(versionId, 1, customised ? form.answers : plain)
     setBusy(false)
     if (refused) {
-      setRefusal(refused)
+      // ANSWERS_INVALID on No: the merchant has made a question required, so the engine won't take the racquet alone.
+      setRefusal(!customised && refused === 'ANSWERS_INVALID' ? 'NEEDS_CHOICES' : refused)
       return false
     }
     if (buy) navigate('/checkout/')
     return true
   }
-  return { busy, refusal, add: () => go(false), buy: () => go(true) }
+  return { busy, refusal, clear: () => setRefusal(null), add: (customised: boolean) => go(false, customised), buy: (customised: boolean) => go(true, customised) }
 }
 
 /** Why the racquet couldn't be added, in the store's words, with the cart link where its choices can be changed. */
@@ -273,7 +259,13 @@ export const RacquetRefusal = ({ code, invalid }: { code: string | null; invalid
   if (!code) return null
   return (
     <p className={styles.alert} role="alert">
-      {code === 'ONE_LINE_PER_VERSION' ? t('site.customise.oneLine') : code === 'ANSWERS_INVALID' ? t('site.customise.invalid') : t('site.customise.failed')}{' '}
+      {code === 'ONE_LINE_PER_VERSION'
+        ? t('site.customise.oneLine')
+        : code === 'NEEDS_CHOICES'
+          ? t('site.customise.needsChoices')
+          : code === 'ANSWERS_INVALID'
+            ? t('site.customise.invalid')
+            : t('site.customise.failed')}{' '}
       {code === 'ONE_LINE_PER_VERSION' ? (
         <Link href="/cart/" className={styles.alertLink}>
           {t('site.customise.toCart')}

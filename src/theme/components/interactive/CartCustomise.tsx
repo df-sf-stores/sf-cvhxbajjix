@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { clsx } from 'clsx'
 import { EditAnswers, Image, TextField, useCart, useReducedMotion, useStorefront, type CartLine } from '@dripfunnel/storefront-core/theme'
-import { extraOf, isRacquet, roleOfLabel, useMoney, usePlaceholder, useRacquetForm, type Question, type RacquetForm, type Role } from './RacquetCustomise'
+import { NO_STRING, extraOf, isNoneLabel, isRacquet, noStringChoice, plainAnswersOf, roleOfLabel, useMoney, usePlaceholder, useRacquetForm, type Question, type RacquetForm, type Role } from './RacquetCustomise'
 import { cartEdit as styles } from '../styles/cartEdit'
 
 type Amount = { amount: string; currency: string }
@@ -45,24 +45,41 @@ const questionsOf = (raw: RawQuestion[] | null | undefined): Question[] =>
     return [{ id: q.id, kind, label: q.label, help: q.help ?? null, required: q.required ?? false, versionIds: q.versionIds ?? null, shownIf, price: priceOf(q.price), choices }]
   })
 
-/** A racquet line: every answer it carries is one of the four dropdowns, and one of them is its grip or stringing. */
-const isRacquetLine = (line: CartLine) =>
-  line.answers.length > 0 &&
-  line.answers.every((a) => a.kind === 'CHOICE' && roleOfLabel(a.question) !== null) &&
-  line.answers.some((a) => {
-    const role = roleOfLabel(a.question)
-    return role === 'grip' || role === 'string'
-  })
+/**
+ * A line bought without customising ("No, continue without"): no answers, or only the merchant's free "none" choices its
+ * required questions need (Stringing › Not Required). The engine has no flag for it; this is how the line itself says so.
+ * Its answers aren't listed, it has no Edit, and it costs the racquet's own price.
+ */
+export const isPlainLine = (line: CartLine) =>
+  line.answers.every((a) => a.kind === 'CHOICE' && a.choices.length > 0 && a.choices.every((c) => isNoneLabel(c.label)) && (a.amount === null || Number(a.amount.amount) === 0))
 
-const checkQuery = 'query($slug:String!){product(slug:$slug){questions{id,kind,label,required,versionIds,shownIf{questionId,choiceId},choices{id,label,available}}}}'
+/** A racquet line: every answer it carries is one of the four dropdowns (grip, stringing, tension, knots). */
+// Any of the four counts: every question is optional, so a racquet customised with only its tension and knots (no grip,
+// no stringing) is still a customised racquet. A line bought without customising has no Edit.
+const isRacquetLine = (line: CartLine) => !isPlainLine(line) && line.answers.every((a) => a.kind === 'CHOICE' && roleOfLabel(a.question) !== null)
+
+const checkQuery =
+  'query($slug:String!){product(slug:$slug){questions{id,kind,label,required,versionIds,shownIf{questionId,choiceId},price{' +
+  priceFields +
+  '},choices{id,label,available,price{' +
+  priceFields +
+  '}}}}}'
+
+type EditAnswer = Parameters<ReturnType<typeof useCart>['editAnswers']>[1][number]
+/** What's wrong with a held line, in the shopper's words; and, for one bought without customising, the answers that put it right. */
+export type LineCheck = { reasons: string[]; plain: EditAnswer[] | null }
 
 /**
  * Why the engine flags a line `check_answers`: it checks the line's saved answers against the product's questions as they
  * are now, so a line saved before the merchant made a question required (Badminton Grip, Tension, Number of Knot), or whose
  * choice was since taken off sale or out of the question, is held back from checkout. This reads the product's questions
  * and names each of those, so the shopper knows what to change; null until read, or when it can't be told.
+ *
+ * A line bought without customising is held when the merchant has since made a question required (Accurate 77's
+ * Stringing): `plain` is then the merchant's own free "none" choices for it, which keep it uncustomised at its own price,
+ * or null where a required question has none, and only customising (or removing) it will do.
  */
-export const useLineCheck = (line: CartLine): string[] | null => {
+export const useLineCheck = (line: CartLine): LineCheck | null => {
   const { client, t } = useStorefront()
   const [questions, setQuestions] = useState<Question[] | null>(null)
   const slug = line.problem === 'check_answers' ? line.slug : null
@@ -80,6 +97,7 @@ export const useLineCheck = (line: CartLine): string[] | null => {
   if (!slug || !questions) return null
   const given = new Map(line.answers.map((a) => [a.questionId, a]))
   const asked = questions.filter((q) => q.versionIds === null || q.versionIds.includes(line.versionId))
+  const plainLine = isPlainLine(line)
   const reasons: string[] = []
   for (const a of line.answers) {
     const q = asked.find((x) => x.id === a.questionId)
@@ -94,9 +112,9 @@ export const useLineCheck = (line: CartLine): string[] | null => {
   }
   for (const q of asked) {
     const shown = q.shownIf === null || given.get(q.shownIf.questionId)?.choices.some((c) => c.choiceId === q.shownIf?.choiceId)
-    if (q.required && shown && !given.has(q.id)) reasons.push(t('site.cartCheck.missing', { question: q.label }))
+    if (q.required && shown && !given.has(q.id)) reasons.push(plainLine ? t('site.cartCheck.plainMissing', { question: q.label }) : t('site.cartCheck.missing', { question: q.label }))
   }
-  return reasons
+  return { reasons, plain: plainLine ? plainAnswersOf(asked, line.versionId) : null }
 }
 
 /** The racquet's own price before its extras, from what the engine charged for the line, when the product can't say. */
@@ -120,7 +138,8 @@ export const CartLineEdit = ({ line, className }: { line: CartLine; className?: 
     const timer = setTimeout(() => setSaved(false), 4000)
     return () => clearTimeout(timer)
   }, [saved])
-  if (!line.lineId || !line.slug || !isRacquetLine(line)) return <EditAnswers line={line} className={className} />
+  if (isPlainLine(line) && line.problem === null) return null
+  if (!line.lineId || !line.slug || !(isRacquetLine(line) || isPlainLine(line))) return <EditAnswers line={line} className={className} />
   const close = (didSave: boolean) => {
     setOpen(false)
     setSaved(didSave)
@@ -275,7 +294,7 @@ const DrawerForm = ({ line, questions, base, onCancel, onSaved }: { line: CartLi
   const initial = new Map(line.answers.flatMap((a) => (a.kind === 'CHOICE' && a.choices[0] ? [[a.questionId, a.choices[0].choiceId] as const] : [])))
   const form = useRacquetForm(product, line.versionId, base, initial, line.problem === 'check_answers')
   const money = useMoney(form.currency)
-  const placeholder = usePlaceholder(form)
+  const placeholder = usePlaceholder()
   const [saving, setSaving] = useState(false)
   const [refusal, setRefusal] = useState<string | null>(null)
   const racquet = isRacquet(product, line.versionId)
@@ -321,7 +340,7 @@ const DrawerForm = ({ line, questions, base, onCancel, onSaved }: { line: CartLi
       <div className={styles.body}>
         <div className={styles.fields}>
           {form.fields.map(({ role, q }) => (
-            <DrawerField key={q.id} form={form} role={role} q={q} placeholder={placeholder(role, q)} money={money} />
+            <CustomiseField key={q.id} form={form} role={role} q={q} placeholder={placeholder(role)} money={money} />
           ))}
         </div>
         <section className={styles.summary} aria-labelledby="cart-edit-price">
@@ -384,8 +403,11 @@ const DrawerForm = ({ line, questions, base, onCancel, onSaved }: { line: CartLi
 
 type Option = { value: string; label: string; price: string | null }
 
-/** One dropdown: a button showing the pick, opening a searchable list of the admin's choices with their prices. */
-const DrawerField = ({ form, role, q, placeholder, money }: { form: RacquetForm; role: Role; q: Question; placeholder: string; money: (minor: number) => string }) => {
+/**
+ * One dropdown: a button showing the pick, opening a searchable list of the admin's choices with their prices. The cart's
+ * drawer and the product page's modal both use it.
+ */
+export const CustomiseField = ({ form, role, q, placeholder, money }: { form: RacquetForm; role: Role; q: Question; placeholder: string; money: (minor: number) => string }) => {
   const { t } = useStorefront()
   const id = useId()
   const [open, setOpen] = useState(false)
@@ -396,10 +418,11 @@ const DrawerField = ({ form, role, q, placeholder, money }: { form: RacquetForm;
   const activeItem = useRef<HTMLLIElement>(null)
   const required = form.required(role, q)
   const problem = form.problemOf(role, q)
-  const waits = (role === 'tension' || role === 'knots') && form.hasString && !form.stringPicked
   const available = q.choices.filter((c) => c.available)
   const options: Option[] = [
-    ...(required ? [] : [{ value: '', label: role === 'grip' ? t('site.customise.noGrip') : role === 'string' ? t('site.customise.noString') : t('site.cartEdit.none'), price: null }]),
+    // No grip is a valid answer; so is no string, as the merchant's own Not Required choice or, without one, the form's.
+    ...(role === 'grip' ? [{ value: '', label: t('site.customise.noGrip'), price: null }] : []),
+    ...(role === 'string' && !noStringChoice(q) ? [{ value: NO_STRING, label: t('site.customise.notRequired'), price: null }] : []),
     ...available.map((c) => {
       const add = extraOf(q, c, form.baseMinor)
       return { value: c.id, label: c.label, price: add > 0 ? t('site.customise.plus', { price: money(add) }) : null }
@@ -494,7 +517,6 @@ const DrawerField = ({ form, role, q, placeholder, money }: { form: RacquetForm;
             aria-labelledby={`${id}-label ${id}-button`}
             aria-describedby={problem ? `${id}-error` : undefined}
             aria-invalid={problem ? true : undefined}
-            disabled={waits}
             onClick={() => (open ? hide(true) : show())}
           >
             <span className={chosen ? styles.value : styles.placeholder}>{chosen ? chosen.label : placeholder}</span>
@@ -542,10 +564,8 @@ const DrawerField = ({ form, role, q, placeholder, money }: { form: RacquetForm;
       )}
       {problem ? (
         <p id={`${id}-error`} className={styles.error}>
-          {problem === 'needsString' ? t('site.customise.needsString') : t('site.customise.needed')}
+          {t('site.customise.needed')}
         </p>
-      ) : waits ? (
-        <p className={styles.hint}>{t('site.cartEdit.stringFirstHint')}</p>
       ) : q.help ? (
         <p className={styles.hint}>{q.help}</p>
       ) : null}

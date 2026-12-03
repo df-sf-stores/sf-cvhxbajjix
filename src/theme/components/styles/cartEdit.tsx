@@ -97,4 +97,15 @@ export const cartEdit = {
   footButtons: clsx('grid grid-cols-2 gap-3'),
   secondary: clsx(button, 'border border-line bg-surface text-ink hover:border-accent hover:bg-soft'),
   primary: clsx(button, 'border border-[#e76524] bg-[#e76524] text-white hover:border-[#c9531a] hover:bg-[#c9531a]'),
+
+  // The product page's customise modal: centred on wide screens, a sheet from the bottom on phones; same parts as the drawer.
+  modalRoot: clsx('fixed inset-0 z-[95] flex items-end justify-center min-[600px]:items-center min-[600px]:p-4'),
+  modal: clsx(
+    'relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[18px] bg-surface outline-none min-[600px]:w-[min(560px,100%)] min-[600px]:rounded-[18px]',
+    '[box-shadow:0_24px_64px_rgba(3,40,27,0.28)] animate-[dropIn_0.22s_ease-out] motion-reduce:animate-none',
+  ),
+  askBody: clsx('grid gap-4 px-5 py-6 min-[600px]:px-6'),
+  askTitle: clsx('m-0 font-heading text-[20px] leading-snug font-[var(--heading-weight)] text-[#06452f]'),
+  askLead: clsx('m-0 text-[14px] text-ink-soft'),
+  askButtons: clsx('grid gap-3 min-[420px]:grid-cols-2'),
 }

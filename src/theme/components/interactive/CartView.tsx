@@ -5,7 +5,7 @@ import { clsx } from 'clsx'
 import { CodeField, Image, LineAnswers, Link, OrderSummary, Price, navigate, useCart, useStorefront, type CartLine } from '@dripfunnel/storefront-core/theme'
 import { Notice } from '../Notice'
 import { Retry } from './Retry'
-import { CartLineEdit, useLineCheck } from './CartCustomise'
+import { CartLineEdit, isPlainLine, useLineCheck } from './CartCustomise'
 import { shop } from '../styles/shop'
 import { cart as styles } from '../styles/cart'
 
@@ -162,7 +162,7 @@ export const CartView = () => {
                   {line.lineTotal ? <Price money={line.lineTotal} includesTax={store.pricesIncludeTax} locale={locale} t={t} className={styles.price} /> : null}
                 </div>
                 {line.versionName ? <p className={styles.version}>{line.versionName}</p> : null}
-                <LineAnswers line={line} className={styles.version} />
+                {isPlainLine(line) ? null : <LineAnswers line={line} className={styles.version} />}
                 <CartLineEdit line={line} className={styles.remove} />
                 {line.gift ? <p className={styles.version}>{t('shop.cart.giftFor', { name: line.gift.recipientName, email: line.gift.recipientEmail })}</p> : null}
                 {problemWords(line) ? <LineProblem line={line} words={problemWords(line) ?? ''} /> : null}
@@ -301,19 +301,42 @@ const CheckoutButton = ({ lines, engineLines, onRemove }: { lines: readonly Cart
   )
 }
 
-/** A line's problem in the cart's words; a line whose choices need checking also names what to change. */
+/**
+ * A line's problem in the cart's words; a line whose choices need checking also names what to change. One bought without
+ * customising that the merchant's settings now hold back offers to stay uncustomised: it saves the merchant's free
+ * "none" choices on the same line (the engine reprices it, at the racquet's own price), and nothing is chosen for the shopper.
+ */
 const LineProblem = ({ line, words }: { line: CartLine; words: string }) => {
-  const reasons = useLineCheck(line)
+  const { t } = useStorefront()
+  const cart = useCart()
+  const check = useLineCheck(line)
+  const [busy, setBusy] = useState(false)
+  const [refused, setRefused] = useState(false)
+  const plain = check?.plain
+  const keepPlain = async () => {
+    if (!line.lineId || !plain) return
+    setBusy(true)
+    setRefused(false)
+    const code = await cart.editAnswers(line.lineId, plain)
+    setBusy(false)
+    setRefused(code !== null)
+  }
   return (
     <div className={styles.problem} role="alert">
       <p>{words}</p>
-      {reasons?.length ? (
+      {check?.reasons.length ? (
         <ul>
-          {reasons.map((r) => (
+          {check.reasons.map((r) => (
             <li key={r}>{r}</li>
           ))}
         </ul>
       ) : null}
+      {plain && line.lineId ? (
+        <button type="button" className={styles.remove} disabled={busy || line.pending} aria-busy={busy} onClick={() => void keepPlain()}>
+          {t('site.cartCheck.keepPlain')}
+        </button>
+      ) : null}
+      {refused ? <p>{t('shop.cart.changeFailed')}</p> : null}
     </div>
   )
 }

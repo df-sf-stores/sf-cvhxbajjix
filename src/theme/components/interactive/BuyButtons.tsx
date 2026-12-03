@@ -5,7 +5,8 @@ import { AddToCart, BuyNow, Link, TextField, useStorefront, type GiftRecipient, 
 import { shop } from '../styles/shop'
 import { product as styles } from '../styles/product'
 import { WishlistHeart } from './WishlistHeart'
-import { RacquetOptions, RacquetRefusal, isRacquet, useRacquetBuy, useRacquetForm } from './RacquetCustomise'
+import { isRacquet, useRacquetBuy, useRacquetForm } from './RacquetCustomise'
+import { RacquetModal } from './RacquetModal'
 import site from '../../styles/site.module.css'
 
 const emailLike = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -25,10 +26,22 @@ export const BuyButtons = ({ page }: { page: ProductPage }) => {
   const isGift = kind?.kind === 'gift_card'
   const giftReady = gift.recipientName.trim() !== '' && emailLike.test(gift.recipientEmail.trim())
   const buyable = version !== null && version.stock.inStock && (!isGift || giftReady)
-  // A badminton racquet (a product asking for its grip or stringing) shows its dropdowns above the buttons, which add it with them.
+  // A badminton racquet (a product asking for its grip or stringing): Add to cart and Buy now open the customise modal,
+  // which asks whether to customise it and adds it with its choices or alone.
   const racquet = !isGift && isRacquet(page.product, version?.id ?? null)
   const form = useRacquetForm(page.product, version?.id ?? null, page.price)
   const racquetBuy = useRacquetBuy(form, version?.id ?? null)
+  const [modal, setModal] = useState<'add' | 'buy' | null>(null)
+  const variant = page.options.flatMap((o) => o.values.filter((v) => v.selected).map((v) => v.name)).join(' / ')
+  const openModal = (mode: 'add' | 'buy') => {
+    racquetBuy.clear()
+    setModal(mode)
+  }
+  const closeModal = (added: boolean) => {
+    const was = modal
+    setModal(null)
+    if (added && was === 'add') onAdded()
+  }
   const set = (patch: Partial<GiftRecipient>) => setGift({ ...gift, ...patch })
   const why = useId()
   const waitsForRecipient = isGift && !giftReady
@@ -56,7 +69,7 @@ export const BuyButtons = ({ page }: { page: ProductPage }) => {
   }, [toast])
   return (
     <>
-    {racquet ? <RacquetOptions form={form} /> : null}
+    {racquet && modal && page.product ? <RacquetModal form={form} buy={racquetBuy} mode={modal} name={page.product.name} variant={variant} onClose={closeModal} /> : null}
     <div className={styles.buy}>
       {kind?.kind === 'digital' ? (
         <p className={styles.kindNote}>{kind.downloadLimit !== null && kind.downloadDays !== null ? t('shop.product.download', { times: kind.downloadLimit, days: kind.downloadDays }) : t('shop.product.downloadPlain')}</p>
@@ -87,7 +100,7 @@ export const BuyButtons = ({ page }: { page: ProductPage }) => {
           {t('shop.product.goToCart')}
         </Link>
       ) : racquet ? (
-        <button type="button" className={shop.cta} disabled={!buyable || racquetBuy.busy} onClick={() => void racquetBuy.add().then((done) => done && onAdded())}>
+        <button type="button" className={shop.cta} disabled={!buyable || racquetBuy.busy} aria-haspopup="dialog" onClick={() => openModal('add')}>
           {t('shop.product.add')}
         </button>
       ) : (
@@ -109,7 +122,7 @@ export const BuyButtons = ({ page }: { page: ProductPage }) => {
         </AddToCart>
       )}
       {isGift ? null : racquet ? (
-        <button type="button" className={shop.ctaOutline} disabled={!buyable || racquetBuy.busy} onClick={() => void racquetBuy.buy()}>
+        <button type="button" className={shop.ctaOutline} disabled={!buyable || racquetBuy.busy} aria-haspopup="dialog" onClick={() => openModal('buy')}>
           {t('shop.product.buyNow')}
         </button>
       ) : (
@@ -118,7 +131,6 @@ export const BuyButtons = ({ page }: { page: ProductPage }) => {
         </BuyNow>
       )}
       {page.product ? <WishlistHeart productId={page.product.id} name={page.product.name} versionId={version?.id ?? null} /> : null}
-      {racquet ? <RacquetRefusal code={racquetBuy.refusal} invalid={form.invalid} /> : null}
       {failed ? (
         <p className={styles.added} role="status">
           {t('shop.product.addFailed')}
