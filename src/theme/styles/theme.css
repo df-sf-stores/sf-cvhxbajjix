@@ -28,6 +28,17 @@
   --color-footer-line: #1d5c43;
   --picture: linear-gradient(160deg, #15965c, #06452f);
   --picture-alt: #fff;
+  --animate-shimmer: shimmer 1.6s linear infinite;
+}
+
+@keyframes shimmer {
+  0% {
+    background: linear-gradient(90deg, var(--color-soft) 40%, var(--color-bg) 50%, var(--color-soft) 60%) 150% 0 / 200% 100% var(--color-soft);
+  }
+  40%,
+  100% {
+    background: linear-gradient(90deg, var(--color-soft) 40%, var(--color-bg) 50%, var(--color-soft) 60%) -50% 0 / 200% 100% var(--color-soft);
+  }
 }
 
 /* Motion for the Tailwind-styled parts: the filter drawer, its backdrop and opening filter groups. */

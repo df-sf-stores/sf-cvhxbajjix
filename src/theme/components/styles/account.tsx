@@ -34,6 +34,7 @@ export const account = {
   orderState: clsx('flex min-w-0 flex-col shrink-0 items-end gap-y-1.5 gap-x-1.5 text-[14px]'),
   orders: clsx('group/account-orders p-0 m-0 flex flex-col gap-y-3 gap-x-3 list-none'),
   phone: clsx('grid grid-cols-[6.5rem_minmax(0,1fr)] gap-y-2 gap-x-2'),
+  orderRow: clsx('p-4 border border-line flex items-center justify-between gap-y-3 gap-x-3 rounded-card bg-surface'),
   pill: clsx('py-0.5 px-2.5 inline-block rounded-button bg-tint text-accent text-[12px] font-semibold'),
   row: clsx('flex flex-wrap items-center gap-y-3.5 gap-x-3.5'),
   switch: clsx('pt-4 m-0 border-t border-t-line text-center'),
