@@ -1,4 +1,4 @@
-import { useOffers } from '@dripfunnel/storefront-core/theme'
+import { useOffers } from '@shopevy/storefront-core/theme'
 
 /** The store's running shipping offer (or else a whole-order one), as the slim strip above the top bar; nothing while none runs. */
 export const Announcement = ({ className, markClassName }: { className?: string; markClassName?: string }) => {

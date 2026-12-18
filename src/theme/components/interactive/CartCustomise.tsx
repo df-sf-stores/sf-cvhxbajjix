@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { clsx } from 'clsx'
-import { EditAnswers, Image, TextField, useCart, useReducedMotion, useStorefront, type CartLine } from '@dripfunnel/storefront-core/theme'
+import { EditAnswers, Image, TextField, useCart, useReducedMotion, useStorefront, type CartLine } from '@shopevy/storefront-core/theme'
 import { NO_STRING, extraOf, isNoneLabel, isRacquet, noStringChoice, plainAnswersOf, roleOfLabel, useMoney, usePlaceholder, useRacquetForm, type Question, type RacquetForm, type Role } from './RacquetCustomise'
 import { cartEdit as styles } from '../styles/cartEdit'
 

@@ -1,4 +1,4 @@
-import { Link, useHead, useProducts, useStorefront } from '@dripfunnel/storefront-core/theme'
+import { Link, useHead, useProducts, useStorefront } from '@shopevy/storefront-core/theme'
 import { Layout } from '../components/Layout'
 import { BrandLogos, PageHero, SectionHead } from '../components/Blocks'
 import { brandsOf, Icon } from '../components/catalog'

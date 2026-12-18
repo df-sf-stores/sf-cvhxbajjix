@@ -1,6 +1,6 @@
 'use client'
 
-import { Link, navigate, useLocation, useProducts, useStorefront } from '@dripfunnel/storefront-core/theme'
+import { Link, navigate, useLocation, useProducts, useStorefront } from '@shopevy/storefront-core/theme'
 import { ProductSkeleton, StoreProductCard } from '../Blocks'
 import { Icon, useSports } from '../catalog'
 import styles from '../../styles/site.module.css'

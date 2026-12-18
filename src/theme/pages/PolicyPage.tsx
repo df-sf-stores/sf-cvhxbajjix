@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Link, useHead, useLocation, useStorefront } from '@dripfunnel/storefront-core/theme'
+import { Link, useHead, useLocation, useStorefront } from '@shopevy/storefront-core/theme'
 import { Layout } from '../components/Layout'
 import { PageHero } from '../components/Blocks'
 import { Icon } from '../components/catalog'

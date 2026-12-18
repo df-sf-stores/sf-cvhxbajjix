@@ -1,6 +1,6 @@
 'use client'
 
-import { navigate, SearchField, useStorefront } from '@dripfunnel/storefront-core/theme'
+import { navigate, SearchField, useStorefront } from '@shopevy/storefront-core/theme'
 import { shop } from '../styles/shop'
 
 // The characters that would end or change a query value; the browser encodes the rest itself.

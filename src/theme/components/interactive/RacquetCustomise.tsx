@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Link, navigate, useCart, useStorefront, type Product } from '@dripfunnel/storefront-core/theme'
+import { Link, navigate, useCart, useStorefront, type Product } from '@shopevy/storefront-core/theme'
 import { customise as styles } from '../styles/customise'
 
 type ProductQuestion = Product['questions'][number]

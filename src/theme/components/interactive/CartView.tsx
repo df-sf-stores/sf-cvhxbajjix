@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { clsx } from 'clsx'
-import { CodeField, Image, LineAnswers, Link, OrderSummary, Price, navigate, useCart, useStorefront, type CartLine } from '@dripfunnel/storefront-core/theme'
+import { CodeField, Image, LineAnswers, Link, OrderSummary, Price, navigate, useCart, useStorefront, type CartLine } from '@shopevy/storefront-core/theme'
 import { Notice } from '../Notice'
 import { Retry } from './Retry'
 import { CartLineEdit, isPlainLine, useLineCheck } from './CartCustomise'
@@ -49,7 +49,7 @@ const useLineChanges = (page: ReturnType<typeof useCart>) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [engineLines])
   const set = async (line: CartLine, quantity: number) => {
-    if (!line.lineId) return quantity > 0 ? page.setQuantity(line.versionId, quantity) : page.remove(line.versionId)
+    if (!line.lineId) return quantity > 0 ? page.setQuantity(line.versionId, quantity) : page.remove(line.versionId, line.lineId)
     const key = keyOf(line)
     setFailed(false)
     setWanted((all) => new Map(all).set(key, quantity))
@@ -110,7 +110,27 @@ export const CartView = () => {
     return (
       <section className={shop.page} aria-busy="true">
         <h1 className={shop.title}>{t('shop.cart.title')}</h1>
-        <p className={shop.lead}>{t('shop.cart.loading')}</p>
+        <p className={shop.srOnly}>{t('shop.cart.loading')}</p>
+        <div className={styles.cart}>
+          <ul className={styles.lines}>
+            {[0, 1].map((i) => (
+              <li key={i} className={styles.line}>
+                <span className={shop.skeletonPhoto} />
+                <div className={styles.info}>
+                  <span className={shop.skeletonText} />
+                  <span className={shop.skeletonShort} />
+                </div>
+              </li>
+            ))}
+          </ul>
+          <aside className={styles.side}>
+            <h2 className={styles.sideTitle}>{t('shop.cart.summary')}</h2>
+            <span className={shop.skeletonText} />
+            <span className={shop.skeletonText} />
+            <span className={shop.skeletonShort} />
+            <span className={shop.skeletonButton} />
+          </aside>
+        </div>
       </section>
     )
   }

@@ -1,4 +1,4 @@
-import { Link, useHead, useStorefront } from '@dripfunnel/storefront-core/theme'
+import { Link, useHead, useStorefront } from '@shopevy/storefront-core/theme'
 import { Layout } from '../components/Layout'
 import { PageHero } from '../components/Blocks'
 import { Icon } from '../components/catalog'

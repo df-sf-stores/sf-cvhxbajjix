@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Image, Link, Price, ThemeImage, useStorefront, type ProductCard as Card } from '@dripfunnel/storefront-core/theme'
+import { Image, Link, Price, ThemeImage, useStorefront, type ProductCard as Card } from '@shopevy/storefront-core/theme'
 import { Icon, useSports } from './catalog'
 import { CardHeart } from './interactive/CardHeart'
 import styles from '../styles/site.module.css'

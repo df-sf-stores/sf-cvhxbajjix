@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { clsx } from 'clsx'
-import { Checkbox, Form, Link, PhoneField, SubmitButton, TextField, useSignIn, useStorefront, type FieldProblem, type SignInChannel } from '@dripfunnel/storefront-core/theme'
+import { Checkbox, Form, Link, PhoneField, SubmitButton, TextField, useSignIn, useStorefront, type FieldProblem, type SignInChannel } from '@shopevy/storefront-core/theme'
 import { shop } from '../styles/shop'
 import { account as styles } from '../styles/account'
 
@@ -50,6 +50,15 @@ export const SignInView = ({ purpose }: { purpose: Purpose }) => {
     )
   }
 
+  // The store's setting isn't known until it answers: no tabs or fields yet, so the form is drawn once, from the setting, and never jumps (#1490).
+  if (!s.waysKnown) {
+    return (
+      <section className={styles.auth} aria-busy="true">
+        <h1 className={styles.title}>{title}</h1>
+      </section>
+    )
+  }
+
   const byPhone = purpose === 'signIn' && (channel === 'phone' || !s.ways.email)
   const tabs = purpose === 'signIn' && s.ways.email && s.ways.phone
   const sentTo = s.sent?.to ?? ''
@@ -86,7 +95,7 @@ export const SignInView = ({ purpose }: { purpose: Purpose }) => {
             {purpose === 'register' ? t('shop.account.create') : purpose === 'reset' ? t('shop.account.saveAndSignIn') : t('pages.signIn.title')}
           </SubmitButton>
           <button type="button" className={styles.link} onClick={s.restart}>
-            {t('shop.account.another')}
+            {t(s.ways.phone === s.ways.email ? 'shop.account.another' : s.ways.email ? 'shop.account.anotherEmail' : 'shop.account.anotherNumber')}
           </button>
         </Form>
       ) : purpose === 'signIn' && !byPhone && s.ways.email ? (

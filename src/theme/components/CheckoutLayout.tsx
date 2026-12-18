@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { ConsentBanner, ConsentSettingsButton, Link, PoweredBy, PreviewBanner, ThemeImage, useStorefront } from '@dripfunnel/storefront-core/theme'
+import { ConsentBanner, ConsentSettingsButton, Link, PoweredBy, PreviewBanner, ThemeImage, useStorefront } from '@shopevy/storefront-core/theme'
 import { Announcement } from './Announcement'
 import { layout } from './styles/layout'
 import { checkout as styles } from './styles/checkout'

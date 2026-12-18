@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { Form, Link, SubmitButton, TextField, useStorefront } from '@dripfunnel/storefront-core/theme'
+import { Form, Link, SubmitButton, TextField, useStorefront } from '@shopevy/storefront-core/theme'
 import { Icon } from '../catalog'
 import { useContact } from '../site'
 import styles from '../../styles/site.module.css'
